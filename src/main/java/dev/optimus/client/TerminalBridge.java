@@ -2,7 +2,7 @@ package dev.optimus.client;
 
 import com.google.gson.*;
 import dev.optimus.core.control.CommandInput;
-import dev.optimus.core.control.RemoteCommand;
+import dev.optimus.core.control.TerminalCommand;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -94,7 +94,7 @@ final class TerminalBridge implements Closeable {
         else if (text.equalsIgnoreCase("o") || text.regionMatches(true, 0, "o ", 0, 2))
             text = "!" + text;
         else if (!CommandInput.isChatCommand(text)) text = "!o " + text;
-        String[] args = RemoteCommand.parse(text, bot);
+        String[] args = TerminalCommand.parse(text, bot);
         if (args == null) throw new IllegalArgumentException("Command addresses a different bot.");
         return args;
     }

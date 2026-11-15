@@ -27,6 +27,21 @@
       "sha256": "72c42ddd7240f08c79615bbf5e9bef15d209d3e75017f4ef9d9dde9f5028f935"
     }
   },
+  "logging": {
+    "version": "2.25.5",
+    "libraries": [
+      {
+        "name": "log4j-api-2.25.5.jar",
+        "url": "https://repo.maven.apache.org/maven2/org/apache/logging/log4j/log4j-api/2.25.5/log4j-api-2.25.5.jar",
+        "sha256": "64777f73ea0b3104c04eb82befbdccc30a425a19e83ad06cb2f93aa303511863"
+      },
+      {
+        "name": "log4j-core-2.25.5.jar",
+        "url": "https://repo.maven.apache.org/maven2/org/apache/logging/log4j/log4j-core/2.25.5/log4j-core-2.25.5.jar",
+        "sha256": "050c4f85deb48b055e9c041ac39043fbb79ce477841a11a1eb2969c86c6a0072"
+      }
+    ]
+  },
   "specifics": {
     "name": "hmc-specifics-1.8.9-forge-3.0.1.jar",
     "url": "https://github.com/headlesshq/hmc-specifics/releases/download/1.8.9-3.0.1/hmc-specifics-1.8.9-forge-3.0.1.jar",

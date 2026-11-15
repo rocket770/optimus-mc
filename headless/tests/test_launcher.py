@@ -85,6 +85,14 @@ class LauncherTests(unittest.TestCase):
         with zipfile.ZipFile(profile.game / "mods" / "optimus.jar") as archive:
             self.assertEqual(b"new mod", archive.read("dev/optimus/client/OptimusMod.class"))
 
+    def test_repeated_preparation_does_not_replace_an_identical_installed_mod(self):
+        profile = Profile(self.root / "profile")
+        mod = self.make_mod(self.root / "mod.jar")
+        profile.install_mod(mod)
+        with patch("optimus_headless.profile.os.replace") as replace:
+            profile.install_mod(mod)
+        replace.assert_not_called()
+
     def test_sources_and_duplicate_mods_are_rejected(self):
         profile = Profile(self.root / "profile")
         source = self.root / "sources.jar"

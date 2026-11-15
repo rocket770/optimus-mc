@@ -2,6 +2,22 @@
 
 Java 8 is required.
 
+Local terminal: `terminalBridgeSelfTest` exercises authenticated loopback requests,
+PowerShell routing and replies, client-thread dispatch, expiry, and emergency-stop
+cancellation. It covers lobby navigation aliases, invalid destinations and lobby
+numbers, and rejection of these local-only commands through in-game chat control.
+On Windows, `terminalLogsSelfTest` runs `terminal/tests/Test-Logs.ps1` to check
+incremental UTF-8 and legacy Windows decoding, partial lines, log replacement and
+truncation, bounded history/bursts, safe formatting, bot selection and log filters.
+Live console verification also checks that incoming chat preserves a partially
+typed command and that completing it still reaches the selected client's handler.
+
+Headless logging: `loggingSafetySelfTest` rejects legacy or mismatched runtime
+selection. After preparing a headless profile, `loggingSecurityProbe -PloggingProfile=.headless/default`
+tests the provisioned Log4j version, disabled JNDI and literal lookup handling in a
+separate JVM. `python -m unittest discover -s headless/tests -v` also checks logging
+configuration, pinned artifacts and unchanged-mod preparation.
+
 Headless runtime isolation and server identity: `clientRuntimeSelfTest headlessConnectionSelfTest`. Launcher provisioning checks:
 `python -m unittest discover -s headless/tests -v`. See the [headless guide](../headless/README.md)
 for a real offline client startup and the separate live-server smoke test.

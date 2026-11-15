@@ -1,6 +1,8 @@
 package dev.optimus.client;
 
 import dev.optimus.client.runtime.ClientRuntime;
+import dev.optimus.client.runtime.LoggingSafety;
+import dev.optimus.core.control.TerminalCommand;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.settings.KeyBinding;
 import net.minecraft.util.ChatComponentText;
@@ -38,6 +40,7 @@ public final class OptimusMod {
 
     @Mod.EventHandler
     public void preInit(FMLPreInitializationEvent event) {
+        if (runtime.headless()) LoggingSafety.verify();
         settings = new ClientSettings(event.getModConfigurationDirectory());
         routeDirectory = event.getModConfigurationDirectory();
         routeHintsEnabled = settings.routeHintsEnabled;
@@ -126,6 +129,11 @@ public final class OptimusMod {
         java.util.List<String> replies = new java.util.ArrayList<>();
         terminalNotices.set(replies);
         try {
+            String lobbyCommand = TerminalCommand.serverCommand(args);
+            if (lobbyCommand != null) {
+                events.navigateLobby(lobbyCommand);
+                return replies;
+            }
             new OptimusCommand().processCommand(Minecraft.getMinecraft().thePlayer, args);
             if ("start".equals(args[0])) events.processRequestedStart();
             return replies;

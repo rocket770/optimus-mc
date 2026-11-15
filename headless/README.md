@@ -19,6 +19,17 @@ SHA-256 before use. Third-party binaries are fetched locally, outside Optimus bu
 On Windows, Python certificate-store failures fall back to the system `curl.exe`
 HTTPS transport; certificate verification and checksum checks stay enabled.
 
+The headless game uses checksum-pinned Log4j API/core 2.25.5 on Java 8's bootstrap
+classpath, ahead of the legacy copies supplied with Minecraft/Forge. Startup checks
+both loaded versions and refuses to connect if the expected runtime is not active.
+The managed configuration keeps informational messages, warnings and errors, rotates
+logs, and uses literal message formatting. JNDI lookup/JDBC integration is disabled.
+This changes only the isolated headless runtime, not desktop installations.
+
+HMC-Specifics' optional Adventure coloring is disabled because Forge 1.8.9 supplies
+an incompatible older Jansi API. Plain chat and terminal commands remain available;
+real exceptions are not filtered out.
+
 ## Windows
 
 Build the mod with Java 8 first (`.\gradlew.bat --no-daemon build`). From the
@@ -51,9 +62,24 @@ JAR is not runnable. Build changes require restarting the client.
 The client starts stopped. Open `terminal/Optimus-Terminal.cmd` on Windows, select
 the account with `use BotName`, and use the normal settings, `start`, `status` and
 `stop` commands. A headless client has no physical F9 button; use terminal `stop`.
+Live chat and debug output appear alongside the editable command prompt. Use
+`logs chat`, `logs debug`, `logs all` (default), or `logs off` to filter the selected
+bot's output. Debug includes bot navigation/recovery events and client diagnostics,
+including warnings and stack traces. The terminal follows each profile's local
+`logs/latest.log`, handles rotation, strips game/terminal formatting, and shows
+bounded recent history. Keep the terminal's `lib` folder alongside its scripts.
+For a separate output-only console, run `terminal/Optimus-Terminal.ps1 -Bot rocke1
+-Command 'watch all'`; Ctrl+C closes that view without stopping the client.
 Stopping the bot keeps the game connected. In the HeadlessMC console, `quit` exits
 the game; `disconnect` leaves the server. Closing the Optimus terminal does not
 stop a bot. Keep the launcher terminal open while the client runs.
+
+Lobby navigation is available in the Optimus terminal: `lobby duels`, then
+`lobbyswap 1` (or `/swaplobby 1`). Use `lobby main` to return to the main lobby.
+Each manual navigation command stops the bot and cancels automatic recovery;
+use `start` after arriving. These commands require a connected Hypixel client and
+are local terminal controls, not in-game `!o` chat commands. Lobby availability
+and access are determined by the server.
 
 The HeadlessMC console also supports `gui`, `click`, and `close` for menus.
 Use the wrapper's `--server` option to connect: it uses Minecraft's normal
@@ -123,6 +149,7 @@ locking (`locking.py`). Invalid launch options are rejected before modifying a p
 ```text
 python -m unittest discover -s headless/tests -v
 ./gradlew --no-daemon clientRuntimeSelfTest remoteControlSelfTest combatHandoffSelfTest
+./gradlew --no-daemon loggingSecurityProbe -PloggingProfile=.headless/default
 ```
 
 `headlessConnectionSelfTest` checks server identity, startup timing and the single
@@ -131,6 +158,11 @@ server addresses that could inject JVM options.
 `sessionRecoverySelfTest` covers the independent recovery policy, retry limits and
 cancellation. `headlessRecoverySelfTest` drives actual client location events and
 the packet observer, then checks menu closure, respawn requests and stop behavior.
+
+The optional `loggingSecurityProbe` requires a prepared profile and Java 8. It checks
+actual API/core versions, bootstrap loading, disabled JNDI and literal benign lookup
+expressions, without contacting a lookup endpoint. The normal build checks that
+missing, downgraded or mismatched logging runtimes are rejected.
 
 An offline runtime check needs no account and does not join a server:
 
@@ -149,12 +181,16 @@ Rendering optimizations are optional and are not installed by default. First ver
 normal headless play before adding the Forge 1.8.9 build of
 [HMC-Optimizations](https://github.com/headlesshq/hmc-optimizations).
 
-With the pinned upstream versions, Forge can report an ASM parsing warning for
-`META-INF/versions/9/module-info.class` inside `headlessmc-lwjgl.jar`. The offline
-Windows smoke test reached the main menu, accepted console commands and exited
-successfully despite this upstream library-discovery warning.
-It also verified terminal discovery and local `status`/`stop` commands. Server
-authentication and live gameplay still require a separate account-backed smoke test.
+The previous `PatternLayout ... nolookups` flood was HMC-Specifics' text-based
+pattern check, not an assessment of the loaded library. The updated runtime both
+satisfies that check and independently verifies the upgraded libraries. Offline
+startup no longer reproduced the helper-JAR metadata scan error or coloring failure
+seen with the older runtime.
+
+Forge 1.8.9 may still report missing FML signature data. This upstream warning stays
+visible; the launcher does not pretend unsigned or transformed code has a valid
+signature. These checks are not a complete audit of Minecraft, Forge or additional
+mods. See [Apache's security advisories](https://logging.apache.org/security.html).
 
 Upstream: [launching](https://headlesshq.github.io/headlessmc/launch/),
 [console controls](https://headlesshq.github.io/headlessmc/specifics/), and

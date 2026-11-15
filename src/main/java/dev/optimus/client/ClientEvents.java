@@ -397,6 +397,7 @@ public final class ClientEvents {
     }
 
     void traceEvent(String event) {
+        org.apache.logging.log4j.LogManager.getLogger("Optimus").info("[Optimus debug] {}", event);
         if (trace == null) return;
         try {
             trace.row(
@@ -578,6 +579,19 @@ public final class ClientEvents {
         settleUntil = now();
         sendLocationRequest();
         if (armed) OptimusMod.notice("Checking lobby...");
+    }
+
+    /** Explicit local navigation cancels run/recovery intent before sending a server command. */
+    void navigateLobby(String command) {
+        if (mc.thePlayer == null
+                || mc.theWorld == null
+                || !watchReady()
+                || !ServerSafety.isHypixel(connectedServer())) {
+            throw new IllegalArgumentException("Join Hypixel before using lobby navigation.");
+        }
+        stop("Manual lobby navigation");
+        mc.thePlayer.sendChatMessage(command);
+        OptimusMod.notice("Sent " + command + ". Bot stopped; use start after arrival.");
     }
 
     private void sendLobbyCommand(String command) {

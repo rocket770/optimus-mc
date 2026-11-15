@@ -11,6 +11,7 @@ from typing import Optional, Sequence
 
 from .artifacts import provision
 from .locking import profile_lock
+from .logging_runtime import prepare_logging
 from .profile import Profile, launch_arguments
 
 PACKAGE_ROOT = Path(__file__).resolve().parents[1]
@@ -81,6 +82,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if args.action in ("prepare", "launch"):
                 specifics = manifest["specifics"]
                 provision(specifics, profile.game / "mods" / specifics["name"])
+                logging = prepare_logging(profile.root, manifest["logging"], PACKAGE_ROOT / "resources/log4j2.xml")
             if args.action == "prepare":
                 print(f"Prepared {profile.root}. Log in next, then launch.")
                 return 0
@@ -88,6 +90,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             if args.action == "login":
                 command += ["login"]
             elif args.action == "launch":
+                arguments = launch_arguments(manifest["forge"], args.memory, args.server,
+                                             args.offline_smoke, logging.jvm_options())
                 command += arguments
                 print("Optimus starts stopped. Use the Optimus terminal to configure and start it.", flush=True)
                 print("HeadlessMC console: gui, close, disconnect, quit. Use --server for bot connections.", flush=True)

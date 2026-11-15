@@ -1,6 +1,8 @@
 package dev.optimus.client;
 
 import com.google.gson.*;
+import dev.optimus.core.control.RemoteCommand;
+import dev.optimus.core.control.TerminalCommand;
 import java.io.*;
 import java.net.*;
 import java.nio.charset.StandardCharsets;
@@ -41,11 +43,24 @@ public final class TerminalBridgeSelfTest {
             expect(TerminalBridge.parse(prefix+"weapon fist","Bot_One")[0].equals("weapon"),"fist command "+prefix);
             expect(TerminalBridge.parse(prefix+"operator add Helper_One","Bot_One")[0].equals("operator"),"operator management "+prefix);
             expect(TerminalBridge.parse(prefix+"say hello  world","Bot_One")[1].equals("hello  world"),"preserved speech spacing "+prefix);
+            expect(TerminalCommand.serverCommand(TerminalBridge.parse(prefix+"lobbyswap 1","Bot_One")).equals("/swaplobby 1"),"local lobby alias "+prefix);
+            expect(TerminalCommand.serverCommand(TerminalBridge.parse(prefix+"/swaplobby 02","Bot_One")).equals("/swaplobby 2"),"slash lobby command "+prefix);
+            expect(TerminalCommand.serverCommand(TerminalBridge.parse(prefix+"lobby DUELS","Bot_One")).equals("/lobby duels"),"game lobby command "+prefix);
+        }
+        expect(TerminalCommand.serverCommand(TerminalBridge.parse("!o @bot_one /swaplobby 1","Bot_One")).equals("/swaplobby 1"),"navigation respects bot route");
+        expect(TerminalCommand.serverCommand(TerminalBridge.parse("all /lobby main","Bot_One")).equals("/lobby main"),"navigation supports all route");
+        expect(TerminalCommand.serverCommand(TerminalBridge.parse("/lobby","Bot_One")).equals("/lobby"),"bare lobby command");
+        for (String command : new String[]{"lobbyswap 1", "swaplobby 1", "/swaplobby 1", "lobby duels", "/lobby main"}) {
+            boolean refused = false;
+            try { RemoteCommand.parse("!o " + command, "Bot_One"); }
+            catch (IllegalArgumentException expected) { refused = true; }
+            expect(refused, "lobby navigation remains unavailable through chat: " + command);
         }
         expect(TerminalBridge.parse("!o @bot_one stop","Bot_One")[0].equals("stop"),"case-insensitive exact route");
         expect(TerminalBridge.parse("all status","Bot_One")[0].equals("status"),"all route");
         expect(TerminalBridge.parse("","Bot_One")[0].equals("help"),"empty input help");
-        for(String value:new String[]{"@Other start","!x start","/x start","x start","/lobby duels","locraw","controller off","preset supplied","pit a",
+        for(String value:new String[]{"@Other start","@Other /swaplobby 1","!x start","/x start","x start","locraw","controller off","preset supplied","pit a",
+            "lobbyswap", "lobbyswap 0", "lobbyswap -1", "lobbyswap +1", "lobbyswap 1.5", "lobbyswap 2147483648", "lobbyswap 1 extra", "/swaplobby 1;stop", "lobby duels extra", "lobby duels/../play", "/play duels_classic_duel", "/limbo",
             "start unexpected","say bad\nstart","say bad\u00a7a","\tstop",new String(new char[257]).replace('\0','a')}) rejected(value);
         Path directory=Files.createTempDirectory("optimus-terminal-test-");
         ExecutorService clients=Executors.newFixedThreadPool(2);
@@ -69,6 +84,14 @@ public final class TerminalBridgeSelfTest {
             expect(result.get("ok").getAsBoolean() && result.get("bot").getAsString().equals("Bot_One"),"identity-tagged reply");
             expect(result.getAsJsonArray("messages").get(0).getAsString().contains("Rival_2"),"reply reaches terminal");
             bridge.pump(TerminalBridgeSelfTest::success); expect(calls[0]==1,"exactly one dispatch");
+            Future<JsonObject> navigation=clients.submit(() -> exchange(info,"/swaplobby 1",token));
+            awaitPending(bridge);
+            bridge.pump(command -> {
+                expect(Thread.currentThread()==clientThread,"lobby navigation stays on the client thread");
+                expect("/swaplobby 1".equals(TerminalCommand.serverCommand(command)),"navigation reaches dispatch unchanged");
+                return Collections.singletonList("lobby command accepted");
+            });
+            expect(navigation.get(2,TimeUnit.SECONDS).get("ok").getAsBoolean(),"authenticated lobby navigation round trip");
             Future<JsonObject> failed=clients.submit(() -> exchange(info,"start",token)); awaitPending(bridge);
             bridge.pump(command -> { throw new IllegalArgumentException("Start blocked while F9 is held."); });
             expect(!failed.get(2,TimeUnit.SECONDS).get("ok").getAsBoolean(),"handler safety denial returned");

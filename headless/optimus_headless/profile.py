@@ -1,5 +1,6 @@
 """Profile files and upstream CLI translation, with no network or process ownership."""
 
+import filecmp
 import os
 import re
 import shutil
@@ -7,6 +8,7 @@ import tempfile
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Sequence
 
 
 @dataclass(frozen=True)
@@ -30,11 +32,14 @@ class Profile:
             with zipfile.ZipFile(candidate) as archive:
                 if "dev/optimus/client/OptimusMod.class" in archive.namelist():
                     raise ValueError(f"Duplicate Optimus mod in profile: {candidate}")
+        installed = mods / "optimus.jar"
+        if installed.is_file() and filecmp.cmp(mod, installed, shallow=False):
+            return
         descriptor, temporary = tempfile.mkstemp(dir=mods, suffix=".tmp")
         try:
             with os.fdopen(descriptor, "wb") as output, mod.open("rb") as source:
                 shutil.copyfileobj(source, output)
-            os.replace(temporary, mods / "optimus.jar")
+            os.replace(temporary, installed)
         finally:
             Path(temporary).unlink(missing_ok=True)
 
@@ -53,7 +58,8 @@ class Profile:
         ]
 
 
-def launch_arguments(forge: str, memory: int, server: str = "", offline: bool = False) -> list[str]:
+def launch_arguments(forge: str, memory: int, server: str = "", offline: bool = False,
+                     jvm_options: Sequence[str] = ()) -> list[str]:
     if server and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]*(?::[0-9]{1,5})?", server):
         raise ValueError("Server must be a hostname or IPv4 address with an optional port.")
     if server and ":" in server and not 1 <= int(server.rsplit(":", 1)[1]) <= 65535:
@@ -61,6 +67,8 @@ def launch_arguments(forge: str, memory: int, server: str = "", offline: bool = 
     jvm = f"-Xms256M -Xmx{memory}M -Doptimus.headless=true"
     if server:
         jvm += f" -Doptimus.server={server}"
+    if jvm_options:
+        jvm += " " + " ".join(jvm_options)
     arguments = [
         "launch", "--headless",
         f"--jvm={jvm}",

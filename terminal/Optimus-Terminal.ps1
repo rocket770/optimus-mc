@@ -4,6 +4,8 @@ param(
     [string[]]$RegistryDirectory = @((Join-Path $env:USERPROFILE '.optimus\terminal'))
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib/Logs.ps1')
+. (Join-Path $PSScriptRoot 'lib/Console.ps1')
 
 function Get-OptimusBots {
     foreach ($directory in $RegistryDirectory) {
@@ -56,6 +58,9 @@ function Show-OptimusHelp {
     Write-Host 'bots                     List live clients and their state'
     Write-Host 'use all / use BotName     Select recipients (default: all)'
     Write-Host 'start / stop / status'
+    Write-Host 'lobby duels / lobby main / lobbyswap 1 (also /swaplobby 1; stops the bot)'
+    Write-Host 'logs all / logs chat / logs debug / logs off (live output; default: all)'
+    Write-Host 'watch all                Follow logs when running with -Command or redirected input'
     Write-Host 'target add Name / target remove Name / target list / target clear / target all / target listed'
     Write-Host 'weapon sword / weapon fist (empty slot 2)'
     Write-Host 'visuals on / visuals off / visuals status (bot window overlay)'
@@ -104,23 +109,30 @@ function Send-OptimusCommand([string]$Text, [string]$Selection) {
 }
 
 if (-not [string]::IsNullOrWhiteSpace($Command)) {
-    if ($Command -eq 'bots') { Show-OptimusBots }
-    elseif ($Command -eq 'help') { Show-OptimusHelp }
-    else { Send-OptimusCommand $Command $Bot }
+    try {
+        if ($Command -eq 'bots') { Show-OptimusBots }
+        elseif ($Command -eq 'help') { Show-OptimusHelp }
+        elseif (Invoke-OptimusLogControl $Command $Bot $false) { }
+        else { Send-OptimusCommand $Command $Bot }
+    } finally { Close-OptimusLogs }
     exit
 }
 
 Write-Host 'Optimus terminal - local clients only' -ForegroundColor Cyan
 Write-Host 'Type help for commands. F9 in Minecraft remains the emergency stop.'
+Write-Host 'Live chat and debug output enabled. Use logs chat|debug|all|off to filter.'
 Show-OptimusBots
-while ($true) {
-    $text = Read-Host ('o[' + $Bot + ']')
-    if ($null -eq $text) { break }
-    $text = $text.Trim()
-    if ($text.Length -eq 0) { continue }
-    if ($text -eq 'exit' -or $text -eq 'quit') { break }
-    if ($text -eq 'help') { Show-OptimusHelp; continue }
-    if ($text -eq 'bots') { Show-OptimusBots; continue }
-    if ($text -match '^(?i)use +(all|[a-zA-Z0-9_]{1,16})$') { $Bot = $Matches[1]; continue }
-    Send-OptimusCommand $text $Bot
-}
+try {
+    while ($true) {
+        $text = Read-OptimusCommand $Bot
+        if ($null -eq $text) { break }
+        $text = $text.Trim()
+        if ($text.Length -eq 0) { continue }
+        if ($text -eq 'exit' -or $text -eq 'quit') { break }
+        if ($text -eq 'help') { Show-OptimusHelp; continue }
+        if ($text -eq 'bots') { Show-OptimusBots; continue }
+        if ($text -match '^(?i)use +(all|[a-zA-Z0-9_]{1,16})$') { $Bot = $Matches[1]; continue }
+        if (Invoke-OptimusLogControl $text $Bot (Test-OptimusInteractiveConsole)) { continue }
+        Send-OptimusCommand $text $Bot
+    }
+} finally { Close-OptimusLogs }

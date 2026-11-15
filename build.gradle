@@ -60,6 +60,7 @@ file('scripts/core-test-suites.txt').readLines('UTF-8')
     }
 selfTestClasses += [
     clientRuntimeSelfTest: 'dev.optimus.client.ClientRuntimeSelfTest',
+    loggingSafetySelfTest: 'dev.optimus.client.runtime.LoggingSafetySelfTest',
     headlessConnectionSelfTest: 'dev.optimus.client.runtime.HeadlessConnectionSelfTest',
     headlessRecoverySelfTest: 'dev.optimus.client.HeadlessRecoverySelfTest',
     guardControllerSelfTest: 'dev.optimus.client.GuardControllerSelfTest',
@@ -102,6 +103,35 @@ selfTestClasses.each { taskName, testClass ->
     }
 }
 check.dependsOn selfTestClasses.keySet()
+
+task terminalLogsSelfTest(type: Exec) {
+    group = 'verification'
+    description = 'Verify local terminal log following, encoding, rotation and filters.'
+    onlyIf { System.getProperty('os.name').startsWith('Windows') }
+    commandLine 'powershell.exe', '-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', 'terminal/tests/Test-Logs.ps1'
+}
+check.dependsOn terminalLogsSelfTest
+
+// Optional integration check after preparing a headless profile. No server connection.
+task loggingSecurityProbe(type: JavaExec, dependsOn: testClasses) {
+    group = 'verification'
+    description = 'Verify the provisioned Log4j runtime and literal lookup handling.'
+    main = 'dev.optimus.client.runtime.LoggingSecurityProbe'
+    classpath = sourceSets.test.runtimeClasspath
+    doFirst {
+        def profile = file(project.hasProperty('loggingProfile') ? project.property('loggingProfile') : '.headless/default')
+        def logging = new groovy.json.JsonSlurper().parse(file('headless/dependencies.json')).logging
+        def directory = new File(profile, 'tools/logging')
+        def libraries = logging.libraries.collect { new File(directory, it.name) }
+        if (libraries.any { !it.isFile() }) throw new GradleException('Prepare the headless profile first.')
+        workingDir new File(profile, 'game')
+        jvmArgs '-Xbootclasspath/a:' + libraries.collect { it.absolutePath }.join(File.pathSeparator),
+                '-Dlog4j.configurationFile=' + new File(directory, 'log4j2.xml').toURI().toASCIIString(),
+                '-Doptimus.log4j.version=' + logging.version,
+                '-Dlog4j2.enableJndiLookup=false', '-Dlog4j2.enableJndiJdbc=false'
+    }
+}
 
 // Guard replay modes share the same native fixture and task configuration.
 def guardReplays = [
@@ -237,9 +267,9 @@ task releaseBundle(type: Zip, dependsOn: [reobfJar, check, verifyPitExport, expo
     into('editor') {
         from('editor') { include 'index.html', 'style.css', 'bootstrap.js', 'app.js', 'graph.js', 'pit-map.js', 'README.md', 'map/**', 'vendor/**' }
     }
-    into('terminal') { from('terminal') { include 'Optimus-Terminal.cmd', 'Optimus-Terminal.ps1', 'README.txt' } }
+    into('terminal') { from('terminal') { include 'Optimus-Terminal.cmd', 'Optimus-Terminal.ps1', 'README.txt', 'lib/**' } }
     into('headless') {
-        from('headless') { include 'run.py', 'Optimus-Headless.ps1', 'dependencies.json', 'README.md', 'optimus_headless/*.py' }
+        from('headless') { include 'run.py', 'Optimus-Headless.ps1', 'dependencies.json', 'README.md', 'optimus_headless/*.py', 'resources/*.xml' }
     }
     into('ml') {
         from('ml') { include 'run.py', 'optimus_training/**', 'tests/**', 'README.md', '*.example'; exclude '**/__pycache__/**', '**/*.pyc' }
@@ -285,6 +315,7 @@ task sourceBundle(type: Zip, dependsOn: [prepareSourceBundle, exportWaypointMap]
         include 'src/**', 'scripts/**', 'terminal/**', 'docs/**', 'examples/**'
         include 'headless/run.py', 'headless/Optimus-Headless.ps1', 'headless/dependencies.json', 'headless/README.md'
         include 'headless/optimus_headless/*.py', 'headless/tests/*.py'
+        include 'headless/resources/*.xml'
         include 'ml/run.py', 'ml/optimus_training/**', 'ml/tests/**', 'ml/README.md', 'ml/*.example'
         include 'exports/Hypixel-Duels-Pit-2026-10-15.zip', 'exports/Hypixel-Duels-Pit-2026-10-15.schematic', 'exports/README.md'
         include 'diagnostics/verification.txt', 'diagnostics/captured-navigation-summary.csv', 'DISCLAIMER.md'

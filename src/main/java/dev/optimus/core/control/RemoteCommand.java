@@ -41,6 +41,13 @@ public final class RemoteCommand {
     }
 
     public static String[] parse(String body, String botName, boolean limited) {
+        String[] args = parseArguments(body, botName);
+        if (args == null) return null;
+        return authorize(args, limited);
+    }
+
+    /** Shared syntax and recipient routing, without granting command permissions. */
+    static String[] parseArguments(String body, String botName) {
         if (body == null) return null;
         String value = body.trim();
         if (!CommandInput.isChatCommand(value)) return null;
@@ -67,7 +74,10 @@ public final class RemoteCommand {
             int end = remainder.indexOf(' ');
             args = new String[] {start, end < 0 ? "" : remainder.substring(end + 1)};
         }
-        args = CommandInput.normalize(args);
+        return CommandInput.normalize(args);
+    }
+
+    static String[] authorize(String[] args, boolean limited) {
         if (!ALLOWED.contains(args[0]))
             throw new IllegalArgumentException(
                     "Remote control cannot change pairing/calibration or run server commands.");
